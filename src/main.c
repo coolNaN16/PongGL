@@ -43,11 +43,11 @@ const int init_window_height = 600;
 int window_width = init_window_width;
 int window_height = init_window_height;
 
-float timeValue = 0.0f;
+float currentFrame = 0.0f;
 float colorValue[] = {0.0f, 0.5f, 0.0f};
 
 vec4 vec = {1.0f, 0.0f, 0.0f, 1.0f};
-vec3 cam_pos = {0.0f, 0.0f, -3.0f};
+vec3 cam_pos = {0.0f, 0.0f, 3.0f};
 vec3 cam_target = {0.0f, 0.0f, 0.0f};
 vec3 cam_direction;
 vec3 up = {0.0f, 1.0f, 0.0f};
@@ -55,10 +55,10 @@ vec3 cam_right;
 vec3 cam_up;
 vec3 cam_front = {0.0f, 0.0f, -1.0f};
 
-float cam_yaw = -90.0f;
+float cam_yaw = 0.0f;
 float cam_pitch = 0.0f;
 
-const float cam_speed = 0.1f;
+float cam_speed = 0.1f;
 
 float paddle_vert[] =     {
         -0.5f, -0.5f, -0.5f,  0.0f, 0.0f,
@@ -129,9 +129,15 @@ void window_resize_callback(GLFWwindow* window, int width, int height) {
     glViewport(0, 0, window_width, window_height);
 }
 
+float deltaTime = 0.0f;
+float lastFrame = 0.0f;
+
 int currentPolyMode = 0;
 void processInput(GLFWwindow *window)
 {
+
+    cam_speed = 2.5f * deltaTime;
+
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, 1);
     if (glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS) {
@@ -195,6 +201,12 @@ void mouse_callback(GLFWwindow* window, double xpos, double ypos) {
         cam_pitch = 89.0f;
     if (cam_pitch < -89.0f)
         cam_pitch = -89.0f;
+
+    cam_front[0] = cosf(glm_rad(cam_yaw)) * cosf(glm_rad(cam_pitch));
+    cam_front[2] = sinf(glm_rad(cam_yaw)) * cosf(glm_rad(cam_pitch));
+    cam_front[1] = sinf(glm_rad(cam_pitch));
+        
+    glm_vec3_normalize(cam_front);
 }
 
 int main(int argc, char* argv[]) {
@@ -286,9 +298,11 @@ int main(int argc, char* argv[]) {
 
     while(!glfwWindowShouldClose(window))
     {
-        timeValue = glfwGetTime();
-        colorValue[1] = (sinf(timeValue) / 2.0f )+ 0.5f;
-        
+        currentFrame = glfwGetTime();
+        colorValue[1] = (sinf(currentFrame) / 2.0f )+ 0.5f;
+        deltaTime = currentFrame - lastFrame;
+        lastFrame = currentFrame;
+
         // Check for inputs
         processInput(window);
         
@@ -308,16 +322,10 @@ int main(int argc, char* argv[]) {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         // glm_rotate(model, (float)glfwGetTime() * glm_rad(50.0f), (vec3){0.5f, 1.0f, 0.0f});
-
-
-        vec3 cam_dir_for_lookat;
-        // glm_vec3_add(cam_pos, cam_front, cam_dir_for_lookat);
-        // glm_lookat(cam_pos, cam_dir_for_lookat, up, view);
-
-        cam_direction[0] = cosf(glm_rad(cam_yaw)) * cosf(glm_rad(cam_pitch));
-        cam_direction[2] = sinf(glm_rad(cam_yaw)) * cosf(glm_rad(cam_pitch));
-        cam_direction[1] = sinf(glm_rad(cam_pitch));
         
+        vec3 target;
+        glm_vec3_add(cam_pos, cam_front, target);
+        glm_lookat(cam_pos, target, up, view);
 
         glUseProgram(shaderProgram);
         transformLoc = glGetUniformLocation(shaderProgram, "transform");
@@ -328,7 +336,7 @@ int main(int argc, char* argv[]) {
         // glUniform4f(vertexColorLocation, 0.0f, colorValue[1], 0.0f, 1.0f);
 
         // int vertexXLocation = glGetUniformLocation(shaderProgram, "pos");
-        // glUniform3f(vertexXLocation, (sinf(timeValue) / 2.0f ), (cosf(timeValue) / 2.0f ), (sinf(timeValue) / 2.0f ));
+        // glUniform3f(vertexXLocation, (sinf(currentFrame) / 2.0f ), (cosf(currentFrame) / 2.0f ), (sinf(currentFrame) / 2.0f ));
         // glm_translate(trans, (vec3){1.0f, 1.0f, 0.0f});
 
         
