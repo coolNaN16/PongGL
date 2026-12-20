@@ -37,13 +37,28 @@ unsigned int fragmentShader;
 unsigned int shaderProgram;
 unsigned int transformLoc;
 
-int window_width = 800;
-int window_height = 600;
+const int init_window_width = 800;
+const int init_window_height = 600;
+
+int window_width = init_window_width;
+int window_height = init_window_height;
 
 float timeValue = 0.0f;
 float colorValue[] = {0.0f, 0.5f, 0.0f};
 
 vec4 vec = {1.0f, 0.0f, 0.0f, 1.0f};
+vec3 cam_pos = {0.0f, 0.0f, -3.0f};
+vec3 cam_target = {0.0f, 0.0f, 0.0f};
+vec3 cam_direction;
+vec3 up = {0.0f, 1.0f, 0.0f};
+vec3 cam_right;
+vec3 cam_up;
+vec3 cam_front = {0.0f, 0.0f, -1.0f};
+
+float cam_yaw = -90.0f;
+float cam_pitch = 0.0f;
+
+const float cam_speed = 0.1f;
 
 float paddle_vert[] =     {
         -0.5f, -0.5f, -0.5f,  0.0f, 0.0f,
@@ -134,6 +149,52 @@ void processInput(GLFWwindow *window)
             break;
         }
     }
+    vec3 right;
+
+    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
+        glm_vec3_muladds(cam_front, cam_speed, cam_pos);
+    }
+    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
+        glm_vec3_muladds(cam_front, -cam_speed, cam_pos);
+    }
+    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) {
+        glm_vec3_crossn(cam_front, up, right);
+        glm_vec3_muladds(right, -cam_speed, cam_pos);
+    }
+    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) {
+        glm_vec3_crossn(cam_front, up, right);
+        glm_vec3_muladds(right, cam_speed, cam_pos);
+    }
+    if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS) {
+        glm_vec3_crossn(cam_front, up, right);
+        glm_vec3_muladds(up, -cam_speed, cam_pos);
+    }
+    if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS) {
+        glm_vec3_crossn(cam_front, up, right);
+        glm_vec3_muladds(up, cam_speed, cam_pos);
+    }
+}
+
+const float mouse_sensitivity = 0.1f;
+float mouse_lastX = init_window_width / 2;
+float mouse_lastY = init_window_height / 2;
+
+void mouse_callback(GLFWwindow* window, double xpos, double ypos) {
+    float xOffset = xpos - mouse_lastX;
+    float yOffset = mouse_lastY - ypos;
+    mouse_lastX = xpos;
+    mouse_lastY = ypos;
+
+    xOffset *= mouse_sensitivity;
+    yOffset *= mouse_sensitivity;
+
+    cam_yaw += xOffset;
+    cam_pitch += yOffset;
+
+    if (cam_pitch > 89.0f)
+        cam_pitch = 89.0f;
+    if (cam_pitch < -89.0f)
+        cam_pitch = -89.0f;
 }
 
 int main(int argc, char* argv[]) {
@@ -158,6 +219,7 @@ int main(int argc, char* argv[]) {
     glViewport(0, 0, window_width, window_height);
 
     glfwSetFramebufferSizeCallback(window, window_resize_callback);
+    glfwSetCursorPosCallback(window, mouse_callback);  
 
     glGenVertexArrays(1, &VAO);
     glBindVertexArray(VAO);
@@ -212,6 +274,16 @@ int main(int argc, char* argv[]) {
 
     glEnable(GL_DEPTH_TEST);
 
+    glm_vec3_sub(cam_pos, cam_target, cam_direction);
+    glm_vec3_normalize(cam_direction);
+
+    glm_cross(up, cam_direction, cam_right);
+    glm_normalize(cam_right);
+
+    glm_cross(cam_direction, cam_right, cam_up);
+
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED); 
+
     while(!glfwWindowShouldClose(window))
     {
         timeValue = glfwGetTime();
@@ -228,17 +300,24 @@ int main(int argc, char* argv[]) {
         mat4 view  = GLM_MAT4_IDENTITY_INIT;
         mat4 projection = GLM_MAT4_IDENTITY_INIT;
         
-        glm_rotate(model, glm_rad(-55.0f), (vec3){1.0f, 0.0f, 0.0f});
-        glm_translate(view, (vec3){0.0f, 0.0f, -3.0f});
+        // glm_rotate(model, glm_rad(-55.0f), (vec3){1.0f, 0.0f, 0.0f});
+        glm_translate(view, (vec3){cam_pos[0], cam_pos[1], cam_pos[2]});
         glm_perspective(glm_rad(45.0f), (float)window_width / (float)window_height, 0.1f, 100.0f, projection);
 
         glClearColor(0.3f, 0.4f, 0.3f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        glm_rotate(model, (float)glfwGetTime() * glm_rad(50.0f), (vec3){0.5f, 1.0f, 0.0f});
+        // glm_rotate(model, (float)glfwGetTime() * glm_rad(50.0f), (vec3){0.5f, 1.0f, 0.0f});
 
- 
 
+        vec3 cam_dir_for_lookat;
+        // glm_vec3_add(cam_pos, cam_front, cam_dir_for_lookat);
+        // glm_lookat(cam_pos, cam_dir_for_lookat, up, view);
+
+        cam_direction[0] = cosf(glm_rad(cam_yaw)) * cosf(glm_rad(cam_pitch));
+        cam_direction[2] = sinf(glm_rad(cam_yaw)) * cosf(glm_rad(cam_pitch));
+        cam_direction[1] = sinf(glm_rad(cam_pitch));
+        
 
         glUseProgram(shaderProgram);
         transformLoc = glGetUniformLocation(shaderProgram, "transform");
